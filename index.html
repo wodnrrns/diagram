@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>도형 탐험대 - 좌표계와 변환</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+  background: #0d1117;
+  color: #e6edf3;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+
+header h1 { font-size: 1.3em; font-weight: 700; color: #58a6ff; }
+header p  { font-size: 0.85em; color: #8b949e; }
+
+.mode-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 24px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+
+.mode-btn {
+  padding: 8px 22px;
+  border: 1px solid #30363d;
+  border-radius: 20px;
+  background: transparent;
+  color: #8b949e;
+  cursor: pointer;
+  font-size: 0.9em;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.mode-btn:hover { border-color: #58a6ff; color: #58a6ff; }
+.mode-btn.active { background: #1f6feb; border-color: #1f6feb; color: white; }
+
+.workspace {
+  display: flex;
+  flex: 1;
+  gap: 0;
+}
+
+/* Canvas area */
+.canvas-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  min-height: 0;
+}
+
+canvas {
+  display: block;
+  border-radius: 12px;
+  border: 1px solid #30363d;
+  cursor: crosshair;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 300px;
+  background: #161b22;
+  border-left: 1px solid #30363d;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.panel {
+  padding: 16px;
+  border-bottom: 1px solid #30363d;
+}
+
+.panel-title {
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8b949e;
+  margin-bottom: 12px;
+}
+
+/* Coord display */
+.coord-display {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.coord-box {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.coord-box .label { font-size: 0.7em; color: #8b949e; margin-bottom: 4px; }
+.coord-box .value { font-size: 1.3em; font-weight: 700; font-family: monospace; }
+.coord-box.x .value { color: #ff7b72; }
+.coord-box.y .value { color: #79c0ff; }
+.coord-box.angle .value { color: #d2a8ff; }
+.coord-box.dist .value { color: #56d364; }
+.coord-box.dir { grid-column: 1 / -1; }
+.coord-box.dir .value { color: #56d364; font-size: 0.95em; letter-spacing: 0.02em; }
+
+/* Shape selector */
+.shape-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.shape-btn {
+  aspect-ratio: 1;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  background: #0d1117;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4em;
+  transition: all 0.15s;
+}
+.shape-btn:hover { border-color: #58a6ff; background: #1c2128; }
+.shape-btn.active { border-color: #ffa657; background: rgba(255,166,87,0.15); }
+
+/* Sliders */
+.slider-row {
+  margin-bottom: 14px;
+}
+.slider-row .row-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82em;
+  color: #c9d1d9;
+  margin-bottom: 6px;
+}
+.slider-row .row-label span { color: #ffa657; font-family: monospace; font-weight: 700; }
+
+input[type=range] {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #30363d;
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #ffa657;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(255,166,87,0.5);
+}
+
+/* Action buttons */
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.btn {
+  flex: 1;
+  min-width: 80px;
+  padding: 9px 12px;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.82em;
+  font-weight: 600;
+  transition: all 0.15s;
+  background: #0d1117;
+  color: #e6edf3;
+}
+.btn:hover { border-color: #58a6ff; color: #58a6ff; }
+.btn.primary { background: #1f6feb; border-color: #1f6feb; color: white; }
+.btn.primary:hover { background: #388bfd; }
+.btn.danger { border-color: #ff7b72; color: #ff7b72; }
+.btn.danger:hover { background: rgba(255,123,114,0.1); }
+.btn.success { border-color: #56d364; color: #56d364; }
+.btn.success:hover { background: rgba(86,211,100,0.1); }
+
+/* Info panel */
+.info-text {
+  font-size: 0.82em;
+  line-height: 1.6;
+  color: #8b949e;
+}
+.info-text strong { color: #c9d1d9; }
+.info-text .formula {
+  display: inline-block;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-family: monospace;
+  font-size: 1em;
+  color: #d2a8ff;
+  margin: 4px 0;
+}
+
+/* Color row */
+.color-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.color-swatch {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.15s;
+}
+.color-swatch:hover, .color-swatch.active {
+  border-color: white;
+  transform: scale(1.25);
+}
+
+/* Toggle */
+.toggle-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.85em; }
+.toggle {
+  position: relative; width: 36px; height: 20px;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; inset: 0;
+  background: #30363d; border-radius: 20px; cursor: pointer;
+  transition: 0.2s;
+}
+.toggle-slider:before {
+  content: ''; position: absolute;
+  width: 14px; height: 14px;
+  left: 3px; top: 3px;
+  background: white; border-radius: 50%;
+  transition: 0.2s;
+}
+.toggle input:checked + .toggle-slider { background: #1f6feb; }
+.toggle input:checked + .toggle-slider:before { transform: translateX(16px); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📐 도형 탐험대</h1>
+    <p>좌표계에서 도형의 이동과 회전을 배워요</p>
+  </div>
+</header>
+
+<div class="mode-bar">
+  <button class="mode-btn active" onclick="setMode('translate')">➡️ 이동 (Translation)</button>
+  <button class="mode-btn" onclick="setMode('rotate')">🔄 회전 (Rotation)</button>
+  <button class="mode-btn" onclick="setMode('both')">✨ 이동 + 회전</button>
+</div>
+
+<div class="workspace">
+  <div class="canvas-area">
+    <canvas id="c" width="720" height="600"></canvas>
+  </div>
+
+  <div class="sidebar">
+
+    <!-- 실시간 좌표 -->
+    <div class="panel">
+      <div class="panel-title">실시간 좌표</div>
+      <div class="coord-display">
+        <div class="coord-box x">
+          <div class="label">X 좌표</div>
+          <div class="value" id="dispX">0</div>
+        </div>
+        <div class="coord-box y">
+          <div class="label">Y 좌표</div>
+          <div class="value" id="dispY">0</div>
+        </div>
+        <div class="coord-box angle">
+          <div class="label">회전 각도</div>
+          <div class="value" id="dispAngle">0°</div>
+        </div>
+        <div class="coord-box dist">
+          <div class="label">원점 거리</div>
+          <div class="value" id="dispDist">0</div>
+        </div>
+        <div class="coord-box dir" id="dirBox">
+          <div class="label">이동 방향</div>
+          <div class="value" id="dispDir">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 도형 선택 -->
+    <div class="panel">
+      <div class="panel-title">도형 선택</div>
+      <div class="shape-grid">
+        <button class="shape-btn active" onclick="selectShape('square',this)" title="정사각형">⬜</button>
+        <button class="shape-btn" onclick="selectShape('triangle',this)" title="삼각형">🔺</button>
+        <button class="shape-btn" onclick="selectShape('arrow',this)" title="화살표">➡️</button>
+        <button class="shape-btn" onclick="selectShape('star',this)" title="별">⭐</button>
+        <button class="shape-btn" onclick="selectShape('pentagon',this)" title="오각형">⬠</button>
+        <button class="shape-btn" onclick="selectShape('diamond',this)" title="마름모">💎</button>
+        <button class="shape-btn" onclick="selectShape('lshape',this)" title="ㄱ자">🔲</button>
+        <button class="shape-btn" onclick="selectShape('house',this)" title="집">🏠</button>
+      </div>
+    </div>
+
+    <!-- 컨트롤 -->
+    <div class="panel" id="controlPanel">
+      <div class="panel-title" id="controlTitle">이동 조절</div>
+      <div id="translateControls">
+        <div class="slider-row">
+          <div class="row-label">X 이동량 <span id="txVal">0</span></div>
+          <input type="range" id="txSlider" min="-5" max="5" step="0.1" value="0" oninput="onTx(this.value)">
+        </div>
+        <div class="slider-row">
+          <div class="row-label">Y 이동량 <span id="tyVal">0</span></div>
+          <input type="range" id="tySlider" min="-5" max="5" step="0.1" value="0" oninput="onTy(this.value)">
+        </div>
+        <div class="slider-row">
+          <div class="row-label">이동 속도 <span id="moveSpeedVal">2</span></div>
+          <input type="range" id="moveSpeedSlider" min="0.5" max="5" step="0.1" value="2" oninput="onMoveSpeed(this.value)">
+        </div>
+      </div>
+
+      <div id="rotateControls" style="display:none">
+        <div class="slider-row">
+          <div class="row-label">회전 속도 <span id="rotSpeedVal">1°</span>/프레임</div>
+          <input type="range" id="rotSpeedSlider" min="0.2" max="5" step="0.1" value="1" oninput="onRotSpeed(this.value)">
+        </div>
+        <div class="slider-row">
+          <div class="row-label">회전 방향</div>
+          <div class="btn-row" style="margin-top:4px">
+            <button class="btn success" onclick="rotDir=1">↻ 시계</button>
+            <button class="btn" onclick="rotDir=-1">↺ 반시계</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bothControls" style="display:none">
+        <div class="slider-row">
+          <div class="row-label">이동 속도 <span id="bothMoveVal">1.5</span></div>
+          <input type="range" id="bothMoveSlider" min="0.5" max="4" step="0.1" value="1.5" oninput="onBothMove(this.value)">
+        </div>
+        <div class="slider-row">
+          <div class="row-label">회전 속도 <span id="bothRotVal">1°</span></div>
+          <input type="range" id="bothRotSlider" min="0.2" max="4" step="0.1" value="1" oninput="onBothRot(this.value)">
+        </div>
+      </div>
+
+      <div class="slider-row" style="margin-top:8px">
+        <div class="row-label">도형 크기 <span id="sizeVal">1.0</span></div>
+        <input type="range" id="sizeSlider" min="0.4" max="2.0" step="0.05" value="1.0" oninput="onSize(this.value)">
+      </div>
+    </div>
+
+    <!-- 표시 옵션 -->
+    <div class="panel">
+      <div class="panel-title">표시 옵션</div>
+      <div class="toggle-row">
+        <span>원점 기준선 표시</span>
+        <label class="toggle"><input type="checkbox" id="showOriginLine" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>좌표 표시</span>
+        <label class="toggle"><input type="checkbox" id="showCoordLabel" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>이동 경로 (흔적)</span>
+        <label class="toggle"><input type="checkbox" id="showTrail"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>원래 위치 (유령)</span>
+        <label class="toggle"><input type="checkbox" id="showGhost" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="color-row" style="margin-top:8px">
+        <span style="font-size:0.8em;color:#8b949e;margin-right:4px">색상</span>
+        <div class="color-swatch active" style="background:#ff7b72" onclick="pickColor('#ff7b72',this)"></div>
+        <div class="color-swatch" style="background:#ffa657" onclick="pickColor('#ffa657',this)"></div>
+        <div class="color-swatch" style="background:#79c0ff" onclick="pickColor('#79c0ff',this)"></div>
+        <div class="color-swatch" style="background:#56d364" onclick="pickColor('#56d364',this)"></div>
+        <div class="color-swatch" style="background:#d2a8ff" onclick="pickColor('#d2a8ff',this)"></div>
+        <div class="color-swatch" style="background:#f0e68c" onclick="pickColor('#f0e68c',this)"></div>
+      </div>
+    </div>
+
+    <!-- 액션 -->
+    <div class="panel">
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn primary" id="playBtn" onclick="togglePlay()">▶ 시작</button>
+        <button class="btn danger" onclick="resetAll()">↺ 초기화</button>
+      </div>
+    </div>
+
+    <!-- 설명 -->
+    <div class="panel" id="infoPanel">
+      <div class="panel-title">개념 설명</div>
+      <div class="info-text" id="infoText"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// ── 좌표계 설정 ──────────────────────────────────
+const UNIT = 60;          // 픽셀/단위
+const OX   = canvas.width  / 2;   // 원점 픽셀 x
+const OY   = canvas.height / 2;   // 원점 픽셀 y
+
+function toPixel(gx, gy)  { return [OX + gx * UNIT, OY - gy * UNIT]; }
+function toGrid(px, py)   { return [(px - OX) / UNIT, (OY - py) / UNIT]; }
+
+// ── 상태 ─────────────────────────────────────────
+let mode      = 'translate';
+let shape     = 'square';
+let color     = '#ff7b72';
+let shapeSize = 1.0;
+let isPlaying = false;
+let raf       = null;
+let trail     = [];
+
+// 도형 현재 위치 (격자 단위)
+let gx = 0, gy = 0, angle = 0;
+
+// 원래 위치
+const ORIGIN_GX = -3, ORIGIN_GY = 0;
+
+// 이동 모드
+let tx = 0, ty = 0, moveSpeed = 2;
+
+// 회전 모드
+let rotSpeed = 1, rotDir = 1;
+
+// both 모드
+let bothMoveSpeed = 1.5, bothRotSpeed = 1;
+let bvx = 1.5, bvy = 0.8;
+
+// ── 방향 계산 ─────────────────────────────────────
+const DIR_MAP = [
+  { name: '오른쪽',      short: '→', snap: 0   },
+  { name: '오른쪽 위',   short: '↗', snap: 45  },
+  { name: '위쪽',        short: '↑', snap: 90  },
+  { name: '왼쪽 위',     short: '↖', snap: 135 },
+  { name: '왼쪽',        short: '←', snap: 180 },
+  { name: '왼쪽 아래',   short: '↙', snap: 225 },
+  { name: '아래쪽',      short: '↓', snap: 270 },
+  { name: '오른쪽 아래', short: '↘', snap: 315 },
+];
+
+function getDirectionInfo(vtx, vty) {
+  if (Math.abs(vtx) < 0.05 && Math.abs(vty) < 0.05)
+    return { name: '정지', short: '·', deg: null };
+  // atan2 기준: y축 위가 양수 (격자 좌표계 기준)
+  const rad = Math.atan2(vty, vtx);
+  const deg = ((rad * 180 / Math.PI) + 360) % 360;
+  const snap = Math.round(deg / 45) * 45 % 360;
+  const entry = DIR_MAP.find(d => d.snap === snap) || DIR_MAP[0];
+  return { name: entry.name, short: entry.short, deg: Math.round(deg) };
+}
+
+function updateDirectionDisplay(vtx, vty) {
+  const info = getDirectionInfo(vtx, vty);
+  const el = document.getElementById('dispDir');
+  if (!el) return;
+  el.textContent = info.deg === null
+    ? '정지'
+    : `${info.short} ${info.name}  (${info.deg}°)`;
+}
+
+// ── 속도 방향 화살표 (캔버스) ──────────────────────
+function drawVelocityArrow(px, py, vtx, vty) {
+  const info = getDirectionInfo(vtx, vty);
+  if (info.deg === null) return;
+
+  const mathRad = info.deg * Math.PI / 180;
+  // 캔버스 y는 반전이므로: canvas_dy = -grid_vy
+  const cdx = Math.cos(mathRad);
+  const cdy = -Math.sin(mathRad);
+  const len = 72;
+
+  ctx.save();
+  ctx.shadowColor = '#56d364';
+  ctx.shadowBlur  = 8;
+  ctx.strokeStyle = '#56d364';
+  ctx.fillStyle   = '#56d364';
+  ctx.lineWidth   = 2.5;
+
+  // 속도 화살표
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px + cdx * len, py + cdy * len);
+  ctx.stroke();
+  // 화살표 머리
+  const ha = Math.atan2(cdy, cdx);
+  ctx.translate(px + cdx * len, py + cdy * len);
+  ctx.rotate(ha);
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(-13, -5); ctx.lineTo(-13, 5);
+  ctx.closePath(); ctx.fill();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  // 각도 호 (X축 양의 방향 → 속도 방향, 수학 반시계)
+  const arcR = 32;
+  ctx.shadowBlur  = 0;
+  ctx.strokeStyle = 'rgba(86,211,100,0.5)';
+  ctx.lineWidth   = 1.8;
+  ctx.beginPath();
+  ctx.arc(px, py, arcR, 0, -mathRad, true); // anticlockwise=true → 수학 CCW
+  ctx.stroke();
+
+  // X축 기준선 (짧은 회색)
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth   = 1;
+  ctx.beginPath();
+  ctx.moveTo(px, py); ctx.lineTo(px + arcR + 12, py);
+  ctx.stroke();
+
+  // 각도 숫자 레이블 (호 중간)
+  const midRad = -mathRad / 2;
+  const lx = px + (arcR + 18) * Math.cos(midRad);
+  const ly = py + (arcR + 18) * Math.sin(midRad);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillStyle = '#56d364';
+  ctx.fillText(`${info.deg}°`, lx - 8, ly + 4);
+
+  // 방향 이름 레이블 (화살표 끝)
+  ctx.font = 'bold 12px "Malgun Gothic", sans-serif';
+  ctx.fillStyle = '#56d364';
+  const ex = px + cdx * (len + 14);
+  const ey = py + cdy * (len + 14);
+  ctx.fillText(`${info.short} ${info.name}`, ex - 10, ey - 8);
+
+  ctx.restore();
+}
+
+// ── 도형 그리기 ───────────────────────────────────
+function drawShape(cx, cy, sizeU, ang, fillColor, alpha=1) {
+  const s = sizeU * UNIT * 0.7;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle   = fillColor;
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth   = 2;
+  ctx.shadowColor = fillColor;
+  ctx.shadowBlur  = alpha > 0.5 ? 12 : 0;
+
+  ctx.beginPath();
+  switch (shape) {
+    case 'square':
+      ctx.rect(-s, -s, s*2, s*2); break;
+    case 'triangle':
+      ctx.moveTo(0, -s); ctx.lineTo(s*.87, s*.5); ctx.lineTo(-s*.87, s*.5); ctx.closePath(); break;
+    case 'arrow':
+      ctx.moveTo(-s, -s*.3); ctx.lineTo(s*.2, -s*.3); ctx.lineTo(s*.2, -s*.6);
+      ctx.lineTo(s, 0); ctx.lineTo(s*.2, s*.6); ctx.lineTo(s*.2, s*.3);
+      ctx.lineTo(-s, s*.3); ctx.closePath(); break;
+    case 'star':
+      for (let i=0;i<10;i++){
+        const r=(i%2===0)?s:s*.42;
+        const a=(i*Math.PI)/5-Math.PI/2;
+        i===0?ctx.moveTo(r*Math.cos(a),r*Math.sin(a)):ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
+      } ctx.closePath(); break;
+    case 'pentagon':
+      for (let i=0;i<5;i++){const a=(i*2*Math.PI)/5-Math.PI/2;i===0?ctx.moveTo(s*Math.cos(a),s*Math.sin(a)):ctx.lineTo(s*Math.cos(a),s*Math.sin(a));}
+      ctx.closePath(); break;
+    case 'diamond':
+      ctx.moveTo(0,-s); ctx.lineTo(s*.65,0); ctx.lineTo(0,s); ctx.lineTo(-s*.65,0); ctx.closePath(); break;
+    case 'lshape': {
+      const h=s, w=s*.5;
+      ctx.rect(-h,-h,h+w,w); ctx.rect(-h,-h,w,h*2); break;
+    }
+    case 'house': {
+      ctx.moveTo(0,-s); ctx.lineTo(s,-s*.2); ctx.lineTo(s,s); ctx.lineTo(-s,s); ctx.lineTo(-s,-s*.2); ctx.closePath();
+      break;
+    }
+  }
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── 좌표축 그리기 ─────────────────────────────────
+function drawAxes() {
+  const W = canvas.width, H = canvas.height;
+  const maxGX = Math.ceil(W / UNIT / 2) + 1;
+  const maxGY = Math.ceil(H / UNIT / 2) + 1;
+
+  // 격자선
+  ctx.strokeStyle = '#1c2128';
+  ctx.lineWidth = 1;
+  for (let i = -maxGX; i <= maxGX; i++) {
+    const px = OX + i * UNIT;
+    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
+  }
+  for (let j = -maxGY; j <= maxGY; j++) {
+    const py = OY - j * UNIT;
+    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
+  }
+
+  // 굵은 축선
+  ctx.strokeStyle = '#30363d';
+  ctx.lineWidth = 1.5;
+  // X축
+  ctx.beginPath(); ctx.moveTo(0, OY); ctx.lineTo(W, OY); ctx.stroke();
+  // Y축
+  ctx.beginPath(); ctx.moveTo(OX, 0); ctx.lineTo(OX, H); ctx.stroke();
+
+  // 축 화살표
+  ctx.fillStyle = '#8b949e';
+  ctx.beginPath(); ctx.moveTo(W-6,OY-5); ctx.lineTo(W,OY); ctx.lineTo(W-6,OY+5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(OX-5,6); ctx.lineTo(OX,0); ctx.lineTo(OX+5,6); ctx.fill();
+
+  // 축 레이블
+  ctx.font = 'bold 13px monospace';
+  ctx.fillStyle = '#ff7b72';
+  ctx.fillText('X', W - 18, OY - 12);
+  ctx.fillStyle = '#79c0ff';
+  ctx.fillText('Y', OX + 8, 14);
+
+  // 눈금 숫자
+  ctx.font = '10px monospace';
+  ctx.fillStyle = '#484f58';
+  ctx.textAlign = 'center';
+  for (let i = -maxGX + 1; i < maxGX; i++) {
+    if (i === 0) continue;
+    const px = OX + i * UNIT;
+    ctx.fillText(i, px, OY + 14);
+    // 눈금 tick
+    ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(px, OY-3); ctx.lineTo(px, OY+3); ctx.stroke();
+  }
+  ctx.textAlign = 'right';
+  for (let j = -maxGY + 1; j < maxGY; j++) {
+    if (j === 0) continue;
+    const py = OY - j * UNIT;
+    ctx.fillText(j, OX - 6, py + 4);
+    ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(OX-3, py); ctx.lineTo(OX+3, py); ctx.stroke();
+  }
+  ctx.textAlign = 'left';
+
+  // 원점 O
+  ctx.font = 'bold 11px monospace';
+  ctx.fillStyle = '#8b949e';
+  ctx.fillText('O', OX + 5, OY + 14);
+
+  // 원점 점
+  ctx.fillStyle = '#58a6ff';
+  ctx.shadowColor = '#58a6ff';
+  ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(OX, OY, 4, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ── 흔적 ─────────────────────────────────────────
+function drawTrail() {
+  if (!document.getElementById('showTrail').checked) return;
+  trail.forEach((p, i) => {
+    const [px, py] = toPixel(p.x, p.y);
+    const a = (i / trail.length) * 0.4;
+    drawShape(px, py, shapeSize * 0.5, p.angle, color, a);
+  });
+}
+
+// ── 원점 기준선 ───────────────────────────────────
+function drawOriginLine(px, py) {
+  if (!document.getElementById('showOriginLine').checked) return;
+  const dist = Math.sqrt(gx*gx + gy*gy).toFixed(2);
+
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = 'rgba(88,166,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(OX, OY); ctx.lineTo(px, py); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 거리 레이블
+  const mx = (OX + px) / 2, my = (OY + py) / 2;
+  ctx.fillStyle = 'rgba(88,166,255,0.7)';
+  ctx.font = '11px monospace';
+  ctx.fillText(`d=${dist}`, mx + 6, my - 4);
+  ctx.restore();
+}
+
+// ── X/Y 투영선 (이동 모드) ────────────────────────
+function drawProjectionLines(px, py) {
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.2;
+
+  // X축으로 투영
+  ctx.strokeStyle = 'rgba(255,123,114,0.45)';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, OY); ctx.stroke();
+
+  // Y축으로 투영
+  ctx.strokeStyle = 'rgba(121,192,255,0.45)';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(OX, py); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// ── 이동 벡터 화살표 ──────────────────────────────
+function drawTranslationVector(ox, oy, px, py) {
+  const dx = px - ox, dy = py - oy;
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = '#ffa657';
+  ctx.fillStyle   = '#ffa657';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(px, py); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 화살표 머리
+  const a = Math.atan2(dy, dx);
+  ctx.translate(px, py); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-12,-5); ctx.lineTo(-12,5); ctx.closePath(); ctx.fill();
+
+  // Δx, Δy 레이블
+  ctx.setTransform(1,0,0,1,0,0);
+  const gdx = (gx - ORIGIN_GX).toFixed(1);
+  const gdy = (gy - ORIGIN_GY).toFixed(1);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillStyle = '#ff7b72';
+  ctx.fillText(`Δx=${gdx}`, (ox+px)/2, oy - 6);
+  ctx.fillStyle = '#79c0ff';
+  ctx.fillText(`Δy=${gdy}`, px + 6, (oy+py)/2 + 4);
+  ctx.restore();
+}
+
+// ── 회전 호 ───────────────────────────────────────
+function drawRotationArc(px, py) {
+  const r = Math.sqrt((px-OX)**2 + (py-OY)**2);
+  if (r < 5) return;
+
+  // 반경 원 (점선)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(210,168,255,0.18)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.arc(OX, OY, r, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 각도 호
+  const startAng = -Math.PI/2; // 12시 방향 기준
+  const sweepAng = angle * (Math.PI/180) * rotDir; // 실제 회전 각도
+  ctx.strokeStyle = 'rgba(210,168,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(OX, OY, r * 0.35, startAng, startAng + sweepAng, rotDir < 0);
+  ctx.stroke();
+
+  // 각도 레이블
+  const midAng = startAng + sweepAng / 2;
+  const lx = OX + r * 0.45 * Math.cos(midAng);
+  const ly = OY + r * 0.45 * Math.sin(midAng);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillStyle = '#d2a8ff';
+  ctx.fillText(`${((angle % 360) + 360) % 360}°`, lx, ly);
+
+  // 반경 표시
+  ctx.strokeStyle = 'rgba(210,168,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(OX, OY); ctx.lineTo(px, py); ctx.stroke();
+  const rGrid = (r / UNIT).toFixed(2);
+  ctx.fillStyle = 'rgba(210,168,255,0.7)';
+  ctx.font = '11px monospace';
+  ctx.fillText(`r=${rGrid}`, (OX+px)/2 + 4, (OY+py)/2 - 4);
+
+  ctx.restore();
+}
+
+// ── 좌표 레이블 ───────────────────────────────────
+function drawCoordLabel(px, py) {
+  if (!document.getElementById('showCoordLabel').checked) return;
+  const xv = gx.toFixed(1), yv = gy.toFixed(1);
+  const txt = `(${xv}, ${yv})`;
+  const tw = ctx.measureText(txt).width + 16;
+
+  ctx.save();
+  ctx.font = 'bold 13px monospace';
+  const tx_ = px + 14, ty_ = py - 18;
+  ctx.fillStyle = 'rgba(13,17,23,0.85)';
+  ctx.beginPath(); ctx.roundRect(tx_-4, ty_-14, tw, 20, 4); ctx.fill();
+
+  ctx.fillStyle = '#ff7b72'; ctx.fillText(`(${xv},`, tx_, ty_);
+  const xw = ctx.measureText(`(${xv},`).width;
+  ctx.fillStyle = '#79c0ff'; ctx.fillText(` ${yv})`, tx_+xw, ty_);
+  ctx.restore();
+}
+
+// ── X/Y 축 위 투영점 표시 ─────────────────────────
+function drawAxisProjection(px, py) {
+  // X축 위 투영점
+  ctx.fillStyle = '#ff7b72';
+  ctx.shadowColor = '#ff7b72'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.arc(px, OY, 4, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Y축 위 투영점
+  ctx.fillStyle = '#79c0ff';
+  ctx.shadowColor = '#79c0ff'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.arc(OX, py, 4, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ── 메인 렌더 ─────────────────────────────────────
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawAxes();
+  drawTrail();
+
+  const [px, py] = toPixel(gx, gy);
+
+  // 유령 (원래 위치)
+  if (document.getElementById('showGhost').checked) {
+    const [ogx, ogy] = toPixel(ORIGIN_GX, ORIGIN_GY);
+    drawShape(ogx, ogy, shapeSize, 0, color, 0.12);
+  }
+
+  if (mode === 'translate') {
+    drawProjectionLines(px, py);
+    drawAxisProjection(px, py);
+    const [ogx, ogy] = toPixel(ORIGIN_GX, ORIGIN_GY);
+    drawTranslationVector(ogx, ogy, px, py);
+    drawOriginLine(px, py);
+    drawVelocityArrow(px, py, tx, ty);
+  } else if (mode === 'rotate') {
+    drawRotationArc(px, py);
+    drawProjectionLines(px, py);
+    drawAxisProjection(px, py);
+  } else {
+    drawOriginLine(px, py);
+    drawProjectionLines(px, py);
+    drawAxisProjection(px, py);
+  }
+
+  drawShape(px, py, shapeSize, angle * Math.PI/180, color, 1);
+  drawCoordLabel(px, py);
+
+  // 좌표 HUD 업데이트
+  document.getElementById('dispX').textContent     = gx.toFixed(2);
+  document.getElementById('dispY').textContent     = gy.toFixed(2);
+  document.getElementById('dispAngle').textContent = (((angle%360)+360)%360).toFixed(1) + '°';
+  document.getElementById('dispDist').textContent  = Math.sqrt(gx*gx+gy*gy).toFixed(2);
+  // 방향 HUD (이동 모드일 때만 의미 있음)
+  if (mode === 'translate') updateDirectionDisplay(tx, ty);
+  else if (mode === 'both')  updateDirectionDisplay(bvx, bvy);
+  else document.getElementById('dispDir').textContent = '—';
+  // 방향 박스 표시 여부
+  document.getElementById('dirBox').style.display = (mode !== 'rotate') ? '' : 'none';
+}
+
+// ── 애니메이션 루프 ───────────────────────────────
+function tick() {
+  if (!isPlaying) return;
+
+  if (mode === 'translate') {
+    gx += tx * moveSpeed * 0.03;
+    gy += ty * moveSpeed * 0.03;
+    // 경계 반사
+    if (gx >  5.5) { gx =  5.5; tx = -Math.abs(tx) || -1; document.getElementById('txSlider').value = tx; updateTxLabel(); }
+    if (gx < -5.5) { gx = -5.5; tx =  Math.abs(tx) || 1;  document.getElementById('txSlider').value = tx; updateTxLabel(); }
+    if (gy >  4.5) { gy =  4.5; ty = -Math.abs(ty) || -1; document.getElementById('tySlider').value = ty; updateTyLabel(); }
+    if (gy < -4.5) { gy = -4.5; ty =  Math.abs(ty) || 1;  document.getElementById('tySlider').value = ty; updateTyLabel(); }
+  } else if (mode === 'rotate') {
+    angle += rotSpeed * rotDir;
+    const r = 3; // 원 반경 격자 단위
+    gx = r * Math.cos((angle - 90) * Math.PI/180);
+    gy = r * Math.sin(-(angle - 90) * Math.PI/180);
+  } else {
+    gx += bvx * 0.04;
+    gy += bvy * 0.04;
+    angle += bothRotSpeed * 1.2;
+    if (gx > 5)  { gx = 5;  bvx = -Math.abs(bvx); }
+    if (gx < -5) { gx = -5; bvx =  Math.abs(bvx); }
+    if (gy > 4)  { gy = 4;  bvy = -Math.abs(bvy); }
+    if (gy < -4) { gy = -4; bvy =  Math.abs(bvy); }
+  }
+
+  if (document.getElementById('showTrail').checked) {
+    trail.push({ x: gx, y: gy, angle });
+    if (trail.length > 120) trail.shift();
+  }
+
+  render();
+  raf = requestAnimationFrame(tick);
+}
+
+// ── 초기화 ────────────────────────────────────────
+function resetAll() {
+  isPlaying = false;
+  if (raf) cancelAnimationFrame(raf);
+  document.getElementById('playBtn').textContent = '▶ 시작';
+  document.getElementById('playBtn').className = 'btn primary';
+  gx = ORIGIN_GX; gy = ORIGIN_GY; angle = 0;
+  trail = [];
+  document.getElementById('txSlider').value = 0; tx = 0; updateTxLabel();
+  document.getElementById('tySlider').value = 0; ty = 0; updateTyLabel();
+  render();
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('playBtn');
+  if (isPlaying) {
+    btn.textContent = '⏸ 멈추기';
+    btn.className = 'btn danger';
+    tick();
+  } else {
+    btn.textContent = '▶ 시작';
+    btn.className = 'btn primary';
+    if (raf) cancelAnimationFrame(raf);
+  }
+}
+
+// ── 모드 전환 ─────────────────────────────────────
+const infoTexts = {
+  translate: `
+    <strong>이동(Translation)</strong>이란<br>
+    도형이 모양과 크기, 방향을 <strong>그대로 유지</strong>하면서<br>
+    위치만 바뀌는 변환이에요.<br><br>
+    <div class="formula">(x, y) → (x+Δx, y+Δy)</div><br>
+    주황색 화살표가 이동 벡터예요.<br>
+    <strong style="color:#ff7b72">빨간 점</strong>은 X축 위 위치,<br>
+    <strong style="color:#79c0ff">파란 점</strong>은 Y축 위 위치를 나타내요.
+  `,
+  rotate: `
+    <strong>회전(Rotation)</strong>이란<br>
+    도형이 <strong>원점(0,0)을 중심</strong>으로<br>
+    일정한 각도만큼 도는 변환이에요.<br><br>
+    <div class="formula">x' = r·cos(θ)<br>y' = r·sin(θ)</div><br>
+    원점에서 도형까지의 거리(r)는<br>
+    회전해도 <strong>항상 같아요!</strong><br>
+    보라색 호가 회전 각도예요.
+  `,
+  both: `
+    <strong>이동 + 회전</strong>을 동시에!<br><br>
+    실제 물체의 움직임은 이동과 회전이<br>
+    함께 일어나는 경우가 많아요.<br><br>
+    좌표계를 보면서 X, Y 좌표가<br>
+    어떻게 바뀌는지 관찰해봐요!
+  `
+};
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.getElementById('translateControls').style.display = m==='translate' ? 'block' : 'none';
+  document.getElementById('rotateControls').style.display    = m==='rotate'    ? 'block' : 'none';
+  document.getElementById('bothControls').style.display      = m==='both'      ? 'block' : 'none';
+
+  document.getElementById('infoText').innerHTML = infoTexts[m];
+  resetAll();
+
+  if (m === 'rotate') {
+    // 회전 시작 위치: 12시 방향 3단위
+    gx = 0; gy = 3;
+  }
+  render();
+}
+
+// ── 슬라이더 핸들러 ───────────────────────────────
+function updateTxLabel() { document.getElementById('txVal').textContent = parseFloat(document.getElementById('txSlider').value).toFixed(1); }
+function updateTyLabel() { document.getElementById('tyVal').textContent = parseFloat(document.getElementById('tySlider').value).toFixed(1); }
+function onTx(v)      { tx = parseFloat(v); updateTxLabel(); updateDirectionDisplay(tx, ty); if (!isPlaying) render(); }
+function onTy(v)      { ty = parseFloat(v); updateTyLabel(); updateDirectionDisplay(tx, ty); if (!isPlaying) render(); }
+function onMoveSpeed(v) { moveSpeed = parseFloat(v); document.getElementById('moveSpeedVal').textContent = parseFloat(v).toFixed(1); }
+function onRotSpeed(v)  { rotSpeed = parseFloat(v); document.getElementById('rotSpeedVal').textContent = parseFloat(v).toFixed(1) + '°'; }
+function onBothMove(v)  { bothMoveSpeed = parseFloat(v); bvx = bothMoveSpeed * Math.cos(0.5); bvy = bothMoveSpeed * Math.sin(0.5); document.getElementById('bothMoveVal').textContent = parseFloat(v).toFixed(1); }
+function onBothRot(v)   { bothRotSpeed = parseFloat(v); document.getElementById('bothRotVal').textContent = parseFloat(v).toFixed(1) + '°'; }
+function onSize(v)      { shapeSize = parseFloat(v); document.getElementById('sizeVal').textContent = parseFloat(v).toFixed(2); if (!isPlaying) render(); }
+
+function selectShape(s, el) {
+  shape = s;
+  document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  if (!isPlaying) render();
+}
+
+function pickColor(c, el) {
+  color = c;
+  document.querySelectorAll('.color-swatch').forEach(d => d.classList.remove('active'));
+  el.classList.add('active');
+  if (!isPlaying) render();
+}
+
+// 캔버스 클릭 → 도형 위치 이동 (translate 모드)
+canvas.addEventListener('click', function(e) {
+  if (isPlaying) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const px = (e.clientX - rect.left) * scaleX;
+  const py = (e.clientY - rect.top)  * scaleY;
+  [gx, gy] = toGrid(px, py);
+  gx = Math.round(gx * 10) / 10;
+  gy = Math.round(gy * 10) / 10;
+  render();
+});
+
+// 초기화
+document.getElementById('infoText').innerHTML = infoTexts['translate'];
+gx = ORIGIN_GX; gy = ORIGIN_GY;
+render();
+</script>
+</body>
+</html>
